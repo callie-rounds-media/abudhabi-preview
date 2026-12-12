@@ -228,7 +228,8 @@
   #flayer{position:fixed;inset:0;z-index:30;overflow:hidden;pointer-events:none}
   #fal{position:absolute;left:0;top:0;width:150px;height:150px;margin:-75px 0 0 -75px;opacity:0;will-change:transform,opacity}
   #fal .bank{position:absolute;inset:0;will-change:transform;filter:drop-shadow(0 12px 14px rgba(0,20,32,.35))}
-  #fal img{width:100%;height:100%;object-fit:contain;max-width:none}
+  #fal img{position:absolute;inset:0;width:100%;height:100%;object-fit:contain;max-width:none;opacity:0}
+  #fal img.on{opacity:1}
   #close{position:relative}
   #fslot{position:absolute;right:2%;top:50%;width:220px;height:220px;margin-top:-110px;z-index:2;pointer-events:none;border-radius:50%;
     background:radial-gradient(circle,rgba(240,207,166,.14),rgba(240,207,166,0) 68%);opacity:.3;transition:opacity 1s}
@@ -243,7 +244,7 @@
 </style>
 </head>
 <body>
-<div id="flayer" aria-hidden="true"><div id="fal"><div class="bank"><img src="img/falcon.png?v=1" alt=""></div></div></div>
+<div id="flayer" aria-hidden="true"><div id="fal"><div class="bank"><img class="fr on" src="img/falcon.png?v=1" alt=""><img class="fr" src="img/falcon-up.png?v=1" alt=""><img class="fr" src="img/falcon-down.png?v=1" alt=""><img class="fr" src="img/falcon-dive.png?v=1" alt=""></div></div></div>
 <div class="bar"><span>Abu Dhabi<span class="x">×</span>Callie Rounds</span><span class="pct"><i></i><span id="pctv">0%</span></span></div>
 
 <!-- 01 hero -->
@@ -417,7 +418,8 @@
     var textEls=$$('h1,h2,.line,.eyebrow,.vcap,.with,.note,.sign'),boxEls=$$('.tag,.ig,.stats,.real,.video,.tiers');
     var faces=$$('img[data-face]'),rects=[],rectT=-1;
     var clamp=function(v){return v<0?0:v>1?1:v},ease=function(t){return t*t*(3-2*t)};
-    var t0=performance.now(),cx=0,cy=0,cs=1,ca=0,cr=0,first=true,lastY=scrollY,vel=0,hold=null;
+    var t0=performance.now(),cx=0,cy=0,cs=1,ca=0,cr=0,first=true,lastY=scrollY,vel=0,hold=null,flapT=0,curF=0,lastX=0,face=1,frs=$$('#fal .fr');
+    var clamp2=function(v,a,b){return v<a?a:v>b?b:v};
     function faceRect(img){
       var b=img.getBoundingClientRect(),f=img.dataset.face.split(' ').map(Number),nw=img.naturalWidth,nh=img.naturalHeight;
       if(!nw||!b.width||b.bottom<0||b.top>innerHeight)return null;
@@ -442,11 +444,11 @@
       requestAnimationFrame(go);if(document.hidden)return;
       var vw=innerWidth,vh=innerHeight;if(vw<900)return;
       var y=scrollY,doc=document.documentElement.scrollHeight-vh,sr=slot.getBoundingClientRect(),s={x:sr.left+sr.width/2,y:sr.top+sr.height/2};
-      var p=doc>0?y/doc:0,gut=(vw-1280)/2,sm=vw>=1600?.85:.62,w=FW*sm;
+      var p=doc>0?y/doc:0,gut=(vw-1280)/2,sm=vw>=1600?1:.8,w=FW*sm;
       var lane=gut>w*.9?vw-gut/2:vw-w*.5-12,sway=Math.min(26,Math.max(6,gut/5));
       var k=ease(clamp((vh*.95-s.y)/(vh*.5)));if(y>=doc-2)k=1;
       var intro=clamp((now-t0-900)/1600),e=1-Math.pow(1-intro,3);
-      var tx=lane+Math.sin(p*Math.PI*5+.4)*sway,ty=vh*(.42+.2*Math.sin(p*Math.PI*3.6+.6));
+      var reach=Math.max(sway,(lane-vw*.6)),tx=lane-reach*(.5+.5*Math.sin(p*Math.PI*6+.4)),ty=vh*(.45+.27*Math.sin(p*Math.PI*4.2+.6)+.06*Math.sin(p*Math.PI*13));
       tx+=(1-e)*(vw*.18);ty-=(1-e)*vh*.6;
       var ts=sm;
       vel+=((y-lastY)-vel)*.15;lastY=y;
@@ -466,7 +468,13 @@
       pad.classList.toggle('on',k>.98);
       fl.style.opacity=ca.toFixed(3);
       fl.style.transform='translate3d('+cx.toFixed(1)+'px,'+cy.toFixed(1)+'px,0) scale('+cs.toFixed(3)+')';
-      bank.style.transform='rotate('+cr.toFixed(1)+'deg)';
+      /* wings: flap with scroll speed, glide when still, tuck into a dive when scrolling down fast */
+      var sp=Math.abs(vel);flapT+=(.004+Math.min(sp,40)*.0035)*16;
+      var fi;if(k>.9)fi=0;else if(vel>34)fi=3;else if(sp<1.2)fi=(Math.sin(now/2600)>.93?[0,1,0,2][Math.floor(now/140)%4]:0);else fi=[0,1,0,2][Math.floor(flapT)%4];
+      if(fi!==curF){frs[curF].classList.remove('on');frs[fi].classList.add('on');curF=fi}
+      var dx=cx-lastX;lastX=cx;face+=(((dx>.6)?-1:(dx<-.6)?1:face)-face)*.08;
+      var fs=face>=0?1:-1;
+      bank.style.transform='scaleX('+fs+') rotate('+(cr+clamp2(dx*1.6,-18,18)*fs).toFixed(1)+'deg)';
     })(t0);
   })();
 

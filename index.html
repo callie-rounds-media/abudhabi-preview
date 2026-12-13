@@ -450,19 +450,17 @@
       /* hidden until the first scroll, then always gently moving (Callie 13 Dec) */
       if(!started&&y>8){started=true;fs0=now}
       var e=1,drift=started?(now-fs0)/14000:0;
-      var reach=Math.max(sway,(lane-vw*.6)),tx=lane-reach*(.5+.5*Math.sin(p*Math.PI*6+.4+drift)),ty=vh*(.45+.27*Math.sin(p*Math.PI*4.2+.6+drift*.7)+.06*Math.sin(p*Math.PI*13));
+      /* one spot on the right side, gliding straight down the page with the scroll, tiny bob so it is never still */
+      var tx=lane+Math.sin(now/3200)*4,ty=vh*(.14+.62*p)+Math.sin(now/2600)*8;
       tx+=(1-e)*(vw*.18);ty-=(1-e)*vh*.6;
       var ts=sm;
       vel+=((y-lastY)-vel)*.15;lastY=y;
-      var rz=-clamp(vel/28)*38+(1-e)*-30+Math.sin(now/1500)*5;
+      var rz=-clamp(vel/40)*6+Math.sin(now/2600)*2;
       tx+=(s.x-tx)*k;ty+=(s.y-ty)*k;ts+=(1-ts)*k;rz*=(1-k);
       rects=collect();
       /* if its path is blocked, glide up or down the edge to the nearest clear spot; only fade if there is none */
       var free=true,wpx=FW*ts;
-      if(k<.9&&hits(tx,ty,wpx)){free=false;
-        for(var d=30;d<vh*.7;d+=30){var u=ty-d,dn=ty+d;
-          if(dn<vh-wpx*.4&&!hits(tx,dn,wpx)){ty=dn;free=true;break}
-          if(u>70+wpx*.3&&!hits(tx,u,wpx)){ty=u;free=true;break}}}
+      if(k<.9&&hits(tx,ty,wpx))free=false; /* no dodging around: it just fades out while something is behind it */
       var f=first?1:(k>=.999?.3:.1);first=false;
       cx+=(tx-cx)*f;cy+=(ty-cy)*f;cs+=(ts-cs)*f;cr+=(rz-cr)*.15;
       var want=!started?0:(k>.9?1:((free&&!hits(cx,cy,FW*cs))?1:0));
@@ -474,9 +472,9 @@
       /* one slow, steady wingbeat every 2 s from the first scroll on, never faster */
       var fi=0;if(started){var ph=((now-fs0)%2000)/2000;fi=ph<.25?1:ph<.5?0:ph<.75?2:0}
       if(fi!==curF){frs[curF].classList.remove('on');frs[fi].classList.add('on');curF=fi}
-      var dx=cx-lastX;lastX=cx;face+=(((dx>.6)?-1:(dx<-.6)?1:face)-face)*.08;
+      var dx=cx-lastX;lastX=cx;
       var fs=face>=0?1:-1;
-      bank.style.transform='scaleX('+fs+') rotate('+(cr+clamp2(dx*1.6,-18,18)*fs).toFixed(1)+'deg)';
+      bank.style.transform='scaleX('+fs+') rotate('+cr.toFixed(1)+'deg)';
     })(t0);
   })();
 

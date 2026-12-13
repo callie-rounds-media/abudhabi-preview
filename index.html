@@ -240,11 +240,20 @@
   html.st #flayer{display:none}
   html.st #fslot{opacity:1;background:url(img/falcon.png?v=1) center/130px auto no-repeat}
   @media (max-width:899px){html.st #fslot{background-size:96px auto}}
+  /* Kyle's lane: on desktop the content stops short of the falcon's own column, so it never covers words or photos */
+  #fhome{display:block;width:130px;height:130px;margin:14px 0 0 0;pointer-events:none}
+  #sandfx{position:fixed;inset:0;z-index:31;pointer-events:none}
+  @media (min-width:900px){
+    .slide:not(#hero) .inner{max-width:min(1280px,calc(100% - 2*var(--laneF,0px)))}
+    /* photos stay full-bleed edge to edge (Callie 13 Dec); the flying object slips BEHIND them */
+    .shot .frame{z-index:40}
+  }
+  @media (max-width:899px){#fhome{display:none}#sandfx{display:none}}
   .iglink{color:inherit;text-decoration:underline;text-underline-offset:3px}
 </style>
 </head>
 <body>
-<div id="flayer" aria-hidden="true"><div id="fal"><div class="bank"><img class="fr on" src="img/falcon.png?v=1" alt=""><img class="fr" src="img/falcon-up.png?v=1" alt=""><img class="fr" src="img/falcon-down.png?v=1" alt=""><img class="fr" src="img/falcon-dive.png?v=1" alt=""></div></div></div>
+<canvas id="sandfx" aria-hidden="true"></canvas><div id="flayer" aria-hidden="true"><div id="fal"><div class="bank"><img class="fr on" src="img/falcon.png?v=1" alt=""><img class="fr" src="img/falcon-up.png?v=1" alt=""><img class="fr" src="img/falcon-down.png?v=1" alt=""><img class="fr" src="img/falcon-dive.png?v=1" alt=""></div></div></div>
 <div class="bar"><span>Abu Dhabi<span class="x">×</span>Callie Rounds</span><span class="pct"><i></i><span id="pctv">0%</span></span></div>
 
 <!-- 01 hero -->
@@ -253,6 +262,7 @@
   <div class="inner">
     <div class="tag fx"><i></i>A collaboration proposal for Visit Abu Dhabi</div>
     <h1><span class="splitw">Experience Abu Dhabi.</span><br><span class="it">Find your pace.</span></h1>
+    <b id="fhome" aria-hidden="true"></b>
   </div>
   <div class="scrollcue">Scroll</div>
 </section>
@@ -412,69 +422,53 @@
   if(st)return;
 
 
-  /* the falcon (built like the falling pair in the Ombraz deck, adapted from Kyle's Ikon deck) */
+  /* the falcon, built the way Kyle's decks do it (same as the Québec snowflake): it rests under the title, leaves as you scroll,
+     glides straight down its own lane on the right (content is narrowed so nothing sits under it) with a slow steady wingbeat,
+     and lands next to the close with a soft puff of golden sand. */
   (function(){
-    var fl=$('#fal'),bank=$('#fal .bank'),slot=$('#fslot b'),pad=$('#fslot'),FW=150;
-    var textEls=$$('h1,h2,.line,.eyebrow,.vcap,.with,.note,.sign'),boxEls=$$('.tag,.ig,.stats,.real,.video,.tiers');
-    var faces=$$('img[data-face]'),rects=[],rectT=-1;
+    var fl=$('#fal'),bank=$('#fal .bank'),slot=$('#fslot b'),pad=$('#fslot'),home=$('#fhome'),root=document.documentElement,FW=150,frs=$$('#fal .fr'),curF=0;
     var clamp=function(v){return v<0?0:v>1?1:v},ease=function(t){return t*t*(3-2*t)};
-    var t0=performance.now(),cx=0,cy=0,cs=1,ca=0,cr=0,first=true,lastY=scrollY,vel=0,hold=null,flapT=0,started=false,fs0=0,curF=0,lastX=0,face=1,frs=$$('#fal .fr');
-    var clamp2=function(v,a,b){return v<a?a:v>b?b:v};
-    function faceRect(img){
-      var b=img.getBoundingClientRect(),f=img.dataset.face.split(' ').map(Number),nw=img.naturalWidth,nh=img.naturalHeight;
-      if(!nw||!b.width||b.bottom<0||b.top>innerHeight)return null;
-      var sc=Math.max(b.width/nw,b.height/nh),dw=nw*sc,dh=nh*sc,op=getComputedStyle(img).objectPosition.split(' ').map(function(v){return parseFloat(v)/100});
-      var ox=b.left+(b.width-dw)*op[0],oy=b.top+(b.height-dh)*op[1];
-      return {left:ox+f[0]*dw-24,top:oy+f[1]*dh-24,right:ox+f[2]*dw+24,bottom:oy+f[3]*dh+24};
-    }
-    /* what the falcon must never cover, measured on the real text lines (not the full-width blocks) */
-    function collect(){
-      var out=[],vh=innerHeight,rg=document.createRange();
-      textEls.forEach(function(e){var b=e.getBoundingClientRect();if(!b.width||b.bottom<-200||b.top>vh+200)return;rg.selectNodeContents(e);[].forEach.call(rg.getClientRects(),function(r){if(r.width>2)out.push(r)})});
-      boxEls.forEach(function(e){var r=e.getBoundingClientRect();if(r.width&&r.bottom>-200&&r.top<vh+200)out.push(r)});
-      faces.forEach(function(i){var r=faceRect(i);if(r)out.push(r)});
-      return out;
-    }
-    function hits(x,y,w){
-      var L=x-w*.42,R=x+w*.42,T=y-w*.34,B=y+w*.34;
-      for(var i=0;i<rects.length;i++){var r=rects[i];if(r.right+14>L&&r.left-14<R&&r.bottom+14>T&&r.top-14<B)return true}
-      return false;
-    }
+    var t0=performance.now(),cx=0,cy=0,cs=1,first=true,landed=false,lastW=0,laneX=0,ext=0;
+    var cv=$('#sandfx'),g=cv.getContext('2d'),P=[],running=false,D=1,cols=['#f0cfa6','#e8b77a','#fff4e2'];
+    function size(){D=Math.min(devicePixelRatio||1,2);cv.width=innerWidth*D;cv.height=innerHeight*D;g.setTransform(D,0,0,D,0,0)}
+    function puff(x,y){for(var i=0;i<60;i++){var a=-Math.PI/2+(Math.random()-.5)*2.4,v=1.5+Math.random()*4.5;P.push({x:x,y:y,vx:Math.cos(a)*v,vy:Math.sin(a)*v,r:1+Math.random()*2.2,l:1,d:.008+Math.random()*.01,c:cols[i%3]})}
+      if(!running){running=true;requestAnimationFrame(fx)}}
+    function fx(){g.clearRect(0,0,innerWidth,innerHeight);
+      for(var i=P.length-1;i>=0;i--){var q=P[i];q.vy+=.05;q.vx*=.985;q.vy*=.985;q.x+=q.vx;q.y+=q.vy;q.l-=q.d;if(q.l<=0){P.splice(i,1);continue}
+        g.globalAlpha=clamp(q.l*1.4);g.fillStyle=q.c;g.beginPath();g.arc(q.x,q.y,q.r,0,7);g.fill()}
+      g.globalAlpha=1;if(P.length)requestAnimationFrame(fx);else running=false}
+    function lane(){var vw=innerWidth;lastW=vw;size();
+      if(vw<900){root.style.setProperty('--lane','0px');root.style.setProperty('--laneF','0px');return}
+      var sm=vw>=1600?.85:.62;ext=FW*sm;var need=Math.ceil(ext+30);
+      root.style.setProperty('--laneF',need+'px');
+      root.style.setProperty('--lane',Math.max(0,need-Math.max(0,(vw-1280)/2))+'px');
+      laneX=vw-need/2;
+      if(window.ScrollTrigger)ScrollTrigger.refresh()}
+    lane();addEventListener('resize',function(){if(innerWidth!==lastW)lane()});addEventListener('load',lane);
+    function center(el){var r=el.getBoundingClientRect();return {x:r.left+r.width/2,y:r.top+r.height/2,s:r.width/FW}}
     (function go(now){
       requestAnimationFrame(go);if(document.hidden)return;
       var vw=innerWidth,vh=innerHeight;if(vw<900)return;
-      var y=scrollY,doc=document.documentElement.scrollHeight-vh,sr=slot.getBoundingClientRect(),s={x:sr.left+sr.width/2,y:sr.top+sr.height/2};
-      var p=doc>0?y/doc:0,gut=(vw-1280)/2,sm=vw>=1600?1:.8,w=FW*sm;
-      var lane=gut>w*.9?vw-gut/2:vw-w*.5-12,sway=Math.min(26,Math.max(6,gut/5));
+      var y=scrollY,doc=document.documentElement.scrollHeight-vh,p=doc>0?y/doc:0,sm=ext/FW;
+      var h=center(home),s=center(slot);
+      var intro=clamp((now-t0-700)/900),e=1-Math.pow(1-intro,3);
+      var leave=ease(clamp(y/(vh*.7)));
       var k=ease(clamp((vh*.95-s.y)/(vh*.5)));if(y>=doc-2)k=1;
-      /* hidden until the first scroll, then always gently moving (Callie 13 Dec) */
-      if(!started&&y>8){started=true;fs0=now}
-      var e=1,drift=started?(now-fs0)/14000:0;
-      /* one spot on the right side, gliding straight down the page with the scroll, tiny bob so it is never still */
-      var tx=lane+Math.sin(now/3200)*4,ty=vh*(.14+.62*p)+Math.sin(now/2600)*8;
-      tx+=(1-e)*(vw*.18);ty-=(1-e)*vh*.6;
-      var ts=sm;
-      vel+=((y-lastY)-vel)*.15;lastY=y;
-      var rz=-clamp(vel/40)*6+Math.sin(now/2600)*2;
-      tx+=(s.x-tx)*k;ty+=(s.y-ty)*k;ts+=(1-ts)*k;rz*=(1-k);
-      rects=collect();
-      /* if its path is blocked, glide up or down the edge to the nearest clear spot; only fade if there is none */
-      var free=true,wpx=FW*ts;
-      if(k<.9&&hits(tx,ty,wpx))free=false; /* no dodging around: it just fades out while something is behind it */
-      var f=first?1:(k>=.999?.3:.1);first=false;
-      cx+=(tx-cx)*f;cy+=(ty-cy)*f;cs+=(ts-cs)*f;cr+=(rz-cr)*.15;
-      var want=!started?0:(k>.9?1:((free&&!hits(cx,cy,FW*cs))?1:0));
-      ca+=(want-ca)*(want?.08:.25);
-      pad.classList.toggle('on',k>.98);
-      fl.style.opacity=ca.toFixed(3);
+      var wx=laneX+Math.sin(now/3200)*4,wy=vh*(.16+.6*p)+Math.sin(now/2600)*8;
+      var tx=h.x+(wx-h.x)*leave,ty=h.y+(wy-h.y)*leave+Math.sin(now/2200)*4*(1-leave),ts=h.s+(sm-h.s)*leave;
+      ty-=(1-e)*40;
+      tx+=(s.x-tx)*k;ty+=(s.y-ty)*k;ts+=(s.s*.9-ts)*k;
+      var f=(first||k>=.999)?1:.16;first=false;
+      cx+=(tx-cx)*f;cy+=(ty-cy)*f;cs+=(ts-cs)*f;
+      fl.style.opacity=e.toFixed(3);
       fl.style.transform='translate3d('+cx.toFixed(1)+'px,'+cy.toFixed(1)+'px,0) scale('+cs.toFixed(3)+')';
-      /* wings: flap with scroll speed, glide when still, tuck into a dive when scrolling down fast */
-      /* one slow, steady wingbeat every 2 s from the first scroll on, never faster */
-      var fi=0;if(started){var ph=((now-fs0)%2000)/2000;fi=ph<.25?1:ph<.5?0:ph<.75?2:0}
+      /* slow steady wingbeat, one every 2 s, never speed-driven */
+      var ph=((now-t0)%2000)/2000,fi=ph<.25?1:ph<.5?0:ph<.75?2:0;
       if(fi!==curF){frs[curF].classList.remove('on');frs[fi].classList.add('on');curF=fi}
-      var dx=cx-lastX;lastX=cx;
-      var fs=face>=0?1:-1;
-      bank.style.transform='scaleX('+fs+') rotate('+cr.toFixed(1)+'deg)';
+      bank.style.transform='rotate('+(Math.sin(now/2600)*2).toFixed(1)+'deg)';
+      pad.classList.toggle('on',k>.98);
+      if(k>=.999&&!landed){landed=true;puff(s.x,s.y)}
+      if(k<.9&&landed)landed=false;
     })(t0);
   })();
 

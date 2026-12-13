@@ -467,7 +467,8 @@
       if(fi!==curF){frs[curF].classList.remove('on');frs[fi].classList.add('on');curF=fi}
       /* the art faces left: turn him to face the way he is flying (right = mirrored), easing through the turn */
       var dx=lastX===null?0:cx-lastX;lastX=cx;
-      if(dx>.5)face+=(-1-face)*.12;else if(dx<-.5)face+=(1-face)*.12;
+      /* flying right = face right; once he is gliding down the lane on the right edge, turn back to face into the page, never off-screen */
+      var want=dx>.5?-1:(dx<-.5||leave>.95)?1:face;face+=(want-face)*.08;
       var fs=Math.abs(face)<.15?(face<0?-.15:.15):face;
       bank.style.transform='scaleX('+fs.toFixed(3)+') rotate('+(Math.sin(now/2600)*2).toFixed(1)+'deg)';
       pad.classList.toggle('on',k>.98);

@@ -428,7 +428,7 @@
   (function(){
     var fl=$('#fal'),bank=$('#fal .bank'),slot=$('#fslot b'),pad=$('#fslot'),home=$('#fhome'),root=document.documentElement,FW=150,frs=$$('#fal .fr'),curF=0;
     var clamp=function(v){return v<0?0:v>1?1:v},ease=function(t){return t*t*(3-2*t)};
-    var t0=performance.now(),cx=0,cy=0,cs=1,first=true,landed=false,lastW=0,laneX=0,ext=0;
+    var t0=performance.now(),cx=0,cy=0,cs=1,first=true,landed=false,lastW=0,laneX=0,ext=0,lastX=null,face=1;
     var cv=$('#sandfx'),g=cv.getContext('2d'),P=[],running=false,D=1,cols=['#f0cfa6','#e8b77a','#fff4e2'];
     function size(){D=Math.min(devicePixelRatio||1,2);cv.width=innerWidth*D;cv.height=innerHeight*D;g.setTransform(D,0,0,D,0,0)}
     function puff(x,y){for(var i=0;i<60;i++){var a=-Math.PI/2+(Math.random()-.5)*2.4,v=1.5+Math.random()*4.5;P.push({x:x,y:y,vx:Math.cos(a)*v,vy:Math.sin(a)*v,r:1+Math.random()*2.2,l:1,d:.008+Math.random()*.01,c:cols[i%3]})}
@@ -465,7 +465,11 @@
       /* slow steady wingbeat, one every 2 s, never speed-driven */
       var ph=((now-t0)%2000)/2000,fi=ph<.25?1:ph<.5?0:ph<.75?2:0;
       if(fi!==curF){frs[curF].classList.remove('on');frs[fi].classList.add('on');curF=fi}
-      bank.style.transform='rotate('+(Math.sin(now/2600)*2).toFixed(1)+'deg)';
+      /* the art faces left: turn him to face the way he is flying (right = mirrored), easing through the turn */
+      var dx=lastX===null?0:cx-lastX;lastX=cx;
+      if(dx>.5)face+=(-1-face)*.12;else if(dx<-.5)face+=(1-face)*.12;
+      var fs=Math.abs(face)<.15?(face<0?-.15:.15):face;
+      bank.style.transform='scaleX('+fs.toFixed(3)+') rotate('+(Math.sin(now/2600)*2).toFixed(1)+'deg)';
       pad.classList.toggle('on',k>.98);
       if(k>=.999&&!landed){landed=true;puff(s.x,s.y)}
       if(k<.9&&landed)landed=false;

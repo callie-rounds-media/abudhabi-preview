@@ -223,8 +223,8 @@
   html.st .shot .frame{height:min(66.667vw,88svh)!important}
   /* tighter rhythm between the statement, intro and team sections (no screen-tall empty gaps) */
   @media (min-width:901px){#say{min-height:70vh;min-height:70svh;padding:110px 32px 40px}#who{min-height:0;padding:60px 32px 100px}#film{min-height:0;padding:100px 32px}}
-  /* the falcon: Abu Dhabi's national bird appears once you start scrolling, glides down the page with you (three soft flaps in total) and settles by the close.
-     It keeps to the right edge and fades away whenever it would pass over words, the portrait, the film or her face. */
+  /* the falcon: Abu Dhabi's national bird appears once you start scrolling, flies back and forth across the page as you scroll, slowly flapping, never hidden, and settles by the close.
+     It never hides and never stops: a slow constant drift plus a slow wingbeat (Callie 13 Dec). */
   #flayer{position:fixed;inset:0;z-index:30;overflow:hidden;pointer-events:none}
   #fal{position:absolute;left:0;top:0;width:150px;height:150px;margin:-75px 0 0 -75px;opacity:0;will-change:transform,opacity}
   #fal .bank{position:absolute;inset:0;will-change:transform;filter:drop-shadow(0 12px 14px rgba(0,20,32,.35))}
@@ -418,7 +418,7 @@
     var textEls=$$('h1,h2,.line,.eyebrow,.vcap,.with,.note,.sign'),boxEls=$$('.tag,.ig,.stats,.real,.video,.tiers');
     var faces=$$('img[data-face]'),rects=[],rectT=-1;
     var clamp=function(v){return v<0?0:v>1?1:v},ease=function(t){return t*t*(3-2*t)};
-    var t0=performance.now(),cx=0,cy=0,cs=1,ca=0,cr=0,first=true,lastY=scrollY,vel=0,hold=null,curF=0,lastX=0,frs=$$('#fal .fr'),started=false,FLAPS=[.22,.5,.78],flapDone=[0,0,0],flapAt=-1;
+    var t0=performance.now(),cx=0,cy=0,cs=1,ca=0,cr=0,first=true,lastY=scrollY,vel=0,hold=null,curF=0,lastX=0,frs=$$('#fal .fr'),started=false,flapAt=-1,face=1;
     var clamp2=function(v,a,b){return v<a?a:v>b?b:v};
     function faceRect(img){
       var b=img.getBoundingClientRect(),f=img.dataset.face.split(' ').map(Number),nw=img.naturalWidth,nh=img.naturalHeight;
@@ -449,31 +449,26 @@
       var k=ease(clamp((vh*.95-s.y)/(vh*.5)));if(y>=doc-2)k=1;
       /* stays hidden until the first scroll, then drifts gently down the page with the scroll */
       if(!started&&y>8)started=true;
-      var tx=lane-sway*(.5+.5*Math.sin(p*Math.PI*2)),ty=vh*(.14+.62*p);
+      if(started&&!window._fs)window._fs=now;var drift=started?(now-window._fs)/14000:0;
+      var tx=vw*(.1+.8*(.5+.5*Math.cos(p*Math.PI*5+drift))),ty=vh*(.14+.62*p)+Math.sin(now/2600)*14;
       var ts=sm;
       vel+=((y-lastY)-vel)*.15;lastY=y;
       var rz=-clamp(vel/40)*8;
       tx+=(s.x-tx)*k;ty+=(s.y-ty)*k;ts+=(1-ts)*k;rz*=(1-k);
-      rects=collect();
-      /* if its path is blocked, glide up or down the edge to the nearest clear spot; only fade if there is none */
-      var free=true,wpx=FW*ts;
-      if(k<.9&&hits(tx,ty,wpx)){free=false;
-        for(var d=30;d<vh*.7;d+=30){var u=ty-d,dn=ty+d;
-          if(dn<vh-wpx*.4&&!hits(tx,dn,wpx)){ty=dn;free=true;break}
-          if(u>70+wpx*.3&&!hits(tx,u,wpx)){ty=u;free=true;break}}}
-      var f=first?1:(k>=.999?.3:.1);first=false;
+      /* it flies straight across the page back and forth, over everything (Callie 13 Dec: never hide it) */
+      var f=first?1:(k>=.999?.3:.05);first=false;
       cx+=(tx-cx)*f;cy+=(ty-cy)*f;cs+=(ts-cs)*f;cr+=(rz-cr)*.15;
-      var want=!started?0:(k>.9?1:((free&&!hits(cx,cy,FW*cs))?1:0));
+      var want=started?1:0;
       ca+=(want-ca)*(want?.08:.25);
       pad.classList.toggle('on',k>.98);
       fl.style.opacity=ca.toFixed(3);
       fl.style.transform='translate3d('+cx.toFixed(1)+'px,'+cy.toFixed(1)+'px,0) scale('+cs.toFixed(3)+')';
       /* wings: glide the whole way, with just three soft flaps over the full scroll (one at each of FLAPS) */
-      for(var j=0;j<FLAPS.length;j++)if(!flapDone[j]&&p>=FLAPS[j]&&flapAt<0&&ca>.5){flapDone[j]=1;flapAt=now}
-      var fi=0;if(flapAt>=0){var ft=now-flapAt;if(ft<260)fi=1;else if(ft<520)fi=2;else flapAt=-1}
+      if(flapAt<0&&started)flapAt=now;
+      var fi=0;if(flapAt>=0){var ph=((now-flapAt)%2000)/2000;fi=ph<.25?1:ph<.5?0:ph<.75?2:0}
       if(fi!==curF){frs[curF].classList.remove('on');frs[fi].classList.add('on');curF=fi}
-      var dx=cx-lastX;lastX=cx;
-      bank.style.transform='rotate('+(cr+clamp2(dx*.8,-6,6)).toFixed(1)+'deg)';
+      var dx=cx-lastX;lastX=cx;if(dx>.4)face+=(-1-face)*.12;else if(dx<-.4)face+=(1-face)*.12;
+      bank.style.transform='scaleX('+face.toFixed(3)+') rotate('+(cr+clamp2(dx*.8,-6,6)).toFixed(1)+'deg)';
     })(t0);
   })();
 
